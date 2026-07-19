@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VLI LDL - Aplicação</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f4f9; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h1 { color: #004a99; text-align: center; }
+        .form-group { margin-bottom: 15px; }
+        input { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 5px; }
+        button { width: 100%; padding: 12px; background: #004a99; color: white; border: none; border-radius: 5px; cursor: pointer; margin-top: 10px; }
+        .hidden { display: none !important; }
+        
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; }
+        .modal-content { background: white; padding: 20px; border-radius: 10px; width: 90%; max-width: 500px; position: relative; }
+        .close-btn { position: absolute; top: 10px; right: 10px; cursor: pointer; font-weight: bold; font-size: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>VLI LDL</h1>
+        
+        <div id="areaConsulta">
+            <div class="form-group">
+                <input type="text" id="buscaInput" placeholder="Matrícula ou CPF">
+                <button onclick="realizarBusca()">Consultar</button>
+            </div>
+            
+            <div id="areaPessoa" class="hidden">
+                <div id="resultado"></div>
+                <!-- Ordem invertida solicitada -->
+                <button onclick="abrirModalHistorico()" style="background-color: #6c757d;">Histórico de abertura de LDL</button>
+                <button id="btnVerificar" onclick="abrirLDL()">Verificar abertura de LDL</button>
+                <button onclick="voltar()" style="background-color: #666;">Voltar</button>
+            </div>
+        </div>
+
+        <div id="secaoAutorizacao" style="display:none; padding:15px; border:1px solid #ccc; margin-top:10px;">
+            <h3>Autorização Especial</h3>
+            <input type="text" id="respAutorizacao" placeholder="Responsável pela autorização">
+            <input type="date" id="dataAutorizacao" readonly>
+            <button onclick="autorizarAbertura()" style="background-color: #dc3545;">Salvar</button>
+        </div>
+
+        <div id="secaoPreenchimento" style="display:none; padding:15px; border:1px solid #ccc; margin-top:10px;">
+            <h3>Preenchimento da LDL</h3>
+            <input type="text" id="inputNumLDL" placeholder="Nº LDL">
+            <input type="text" id="inputLocal" placeholder="Local">
+            <input type="text" id="inputAtividade" placeholder="Atividade">
+            <input type="date" id="dataAtualLDL" readonly>
+            <button onclick="salvarLDL()" style="background-color: #28a745;">Salvar Preenchimento</button>
+        </div>
+
+        <div id="modalHistorico" class="modal">
+            <div class="modal-content">
+                <span class="close-btn" onclick="fecharModal()">X</span>
+                <h3>Histórico de LDL</h3>
+                <div id="listaHistorico"></div>
+            </div>
+        </div>
+
+        <hr id="linhaDiv">
+        <div id="areaCadastro">
+            <h2>Cadastro</h2>
+            <input type="text" id="novoNome" placeholder="Nome Completo">
+            <input type="text" id="novoCargo" placeholder="Cargo/Função">
+            <input type="text" id="novaMatricula" placeholder="Matrícula">
+            <input type="text" id="novoCpf" placeholder="CPF">
+            <input type="date" id="novaDataCadastro" readonly>
+            <button onclick="cadastrar()" style="background-color: #28a745;">Cadastrar Pessoa</button>
+        </div>
+    </div>
+
+    <script>
+        let bancoDeDados = JSON.parse(localStorage.getItem('bancoVLI')) || [];
+        let pessoaEncontrada = null;
+
+        document.getElementById('novaDataCadastro').valueAsDate = new Date();
+        document.getElementById('dataAutorizacao').valueAsDate = new Date();
+
+        function realizarBusca() {
+            const termo = document.getElementById('buscaInput').value;
+            pessoaEncontrada = bancoDeDados.find(p => p.matricula === termo || p.cpf === termo);
+            
+            if(pessoaEncontrada) {
+                document.getElementById('areaConsulta').classList.add('hidden');
+                document.getElementById('areaCadastro').classList.add('hidden');
+                document.getElementById('linhaDiv').classList.add('hidden');
+                
+                const res = document.getElementById('resultado');
+                res.innerHTML = `<strong>Nome:</strong> ${pessoaEncontrada.nome}<br><strong>Cargo:</strong> ${pessoaEncontrada.cargo}<br><strong>Última LDL:</strong> ${pessoaEncontrada.ultimaLDL}`;
+                document.getElementById('areaPessoa').classList.remove('hidden');
+            } else {
+                alert("Pessoa não encontrada.");
+            }
+        }
+
+        function voltar() {
+            document.getElementById('areaConsulta').classList.remove('hidden');
+            document.getElementById('areaCadastro').classList.remove('hidden');
+            document.getElementById('linhaDiv').classList.remove('hidden');
+            document.getElementById('areaPessoa').classList.add('hidden');
+        }
+
+        function abrirModalHistorico() {
+            const lista = document.getElementById('listaHistorico');
+            lista.innerHTML = (pessoaEncontrada.historico || []).map(h => 
+                `<p><strong>LDL Nº:</strong> ${h.num || 'N/A'}<br><strong>Local:</strong> ${h.local || 'N/A'}<br><strong>Atividade:</strong> ${h.atividade || 'N/A'}<br><strong>Data:</strong> ${h.data}<hr></p>`
+            ).join('');
+            document.getElementById('modalHistorico').style.display = "flex";
+        }
+
+        function fecharModal() { document.getElementById('modalHistorico').style.display = "none"; }
+
+        function abrirLDL() {
+            const diff = (new Date() - new Date(pessoaEncontrada.ultimaLDL)) / (1000*60*60*24);
+            if(diff > 90) {
+                document.getElementById('secaoAutorizacao').style.display = "block";
+            } else {
+                document.getElementById('secaoPreenchimento').style.display = "block";
+                document.getElementById('dataAtualLDL').valueAsDate = new Date();
+            }
+        }
+
+        function salvarLDL() {
+            if(!pessoaEncontrada.historico) pessoaEncontrada.historico = [];
+            pessoaEncontrada.historico.push({
+                num: document.getElementById('inputNumLDL').value,
+                local: document.getElementById('inputLocal').value,
+                atividade: document.getElementById('inputAtividade').value,
+                data: document.getElementById('dataAtualLDL').value
+            });
+            pessoaEncontrada.ultimaLDL = document.getElementById('dataAtualLDL').value;
+            localStorage.setItem('bancoVLI', JSON.stringify(bancoDeDados));
+            alert("Salvo!"); location.reload();
+        }
+
+        function cadastrar() {
+            bancoDeDados.push({ 
+                nome: document.getElementById('novoNome').value, cargo: document.getElementById('novoCargo').value, 
+                matricula: document.getElementById('novaMatricula').value, cpf: document.getElementById('novoCpf').value, 
+                ultimaLDL: document.getElementById('novaDataCadastro').value, historico: [] 
+            });
+            localStorage.setItem('bancoVLI', JSON.stringify(bancoDeDados));
+            alert("Cadastrado!"); location.reload();
+        }
+    </script>
+</body>
+</html>
